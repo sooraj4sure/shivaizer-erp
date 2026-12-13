@@ -2,7 +2,9 @@
 
 This project is Vercel-ready: `api/index.py` exposes the FastAPI app as
 a Python serverless function and `vercel.json` rewrites every route to
-it, so `/` serves the animated frontend and `/api/*` serves the API.
+it (passing the original path as `__path`, which `api/index.py`
+restores before FastAPI routing), so `/` serves the animated
+frontend and `/api/*` serves the API.
 
 ## 1. Push to GitHub (PowerShell, inside the project folder)
 
@@ -41,6 +43,7 @@ to GitHub; it is set only in Vercel (step 3).
 | `MODEL` | `claude-haiku-5-5` |
 | `JWT_SECRET` | any long random string (not the dev default) |
 | `ERP_DATA_DIR` | `/tmp/shivaizer-data` |
+| `AI_MODE` | `auto` (optional — this is already the default; never `offline` on Vercel, that forces Claude off) |
 
 Without `ANTHROPIC_API_KEY` the Copilot still works via the offline
 parser. After changing env vars, redeploy (Deployments → ⋯ → Redeploy).
