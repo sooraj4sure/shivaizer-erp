@@ -1,0 +1,1555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shivaizer ERP — AI Copilot</title>
+<!--
+  Shivaizer ERP frontend: single-file SPA (vanilla HTML/CSS/JS, no CDN).
+  Production equivalent: Angular app consuming the same REST contract.
+  SECURITY NOTE: role-aware navigation here is UX only. Every endpoint
+  and AI tool is authorised again on the backend; hiding a menu item
+  grants/revokes nothing. All API data is HTML-escaped before rendering.
+-->
+<style>
+:root{
+  --sidebar:#0f1e33;--sidebar2:#16293f;--accent:#2563eb;--accent2:#0ea5e9;
+  --bg:#f1f5f9;--card:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#64748b;
+  --good:#059669;--bad:#dc2626;--warn:#d97706;--radius:12px;
+  --shadow:0 1px 3px rgba(15,23,42,.08),0 4px 14px rgba(15,23,42,.05);
+}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}
+.muted{color:var(--muted)}.small{font-size:12px}.err{color:var(--bad)}.ok{color:var(--good)}
+/* ---------- layout ---------- */
+#shell{display:flex;min-height:100vh}
+#sidebar{width:232px;flex:0 0 232px;background:linear-gradient(180deg,var(--sidebar),var(--sidebar2));color:#cbd5e1;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{padding:20px 18px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand .logo{font-size:19px;font-weight:800;color:#fff;letter-spacing:.02em}
+.brand .logo span{color:var(--accent2)}
+.brand .tag{font-size:11px;color:#94a3b8;margin-top:3px}
+#nav{padding:12px 10px;overflow-y:auto;flex:1}
+#nav .group{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#7d8ea3;margin:14px 10px 6px}
+#nav a{display:flex;align-items:center;gap:10px;color:#cbd5e1;padding:9px 10px;border-radius:8px;font-size:13.5px;margin-bottom:2px}
+#nav a:hover{background:rgba(255,255,255,.07);text-decoration:none;color:#fff}
+#nav a.active{background:var(--accent);color:#fff;font-weight:600}
+#nav .ico{width:18px;text-align:center;flex:0 0 18px}
+.sidefoot{padding:14px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:#94a3b8}
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#topbar{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 22px;position:sticky;top:0;z-index:40}
+#content{padding:24px;max-width:1280px;width:100%;margin:0 auto}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#dbeafe;color:#1d4ed8;white-space:nowrap}
+.badge.role{background:#ede9fe;color:#6d28d9;text-transform:capitalize}
+.badge.good{background:#d1fae5;color:#065f46}.badge.bad{background:#fee2e2;color:#991b1b}
+.badge.warn{background:#fef3c7;color:#92400e}.badge.grey{background:#e2e8f0;color:#475569}
+.badge.info{background:#e0f2fe;color:#075985}
+/* ---------- components ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.grid{display:grid;gap:16px}.kpis{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.kpi .t{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.kpi .v{font-size:26px;font-weight:800;margin:6px 0 2px}.kpi .s{color:var(--muted);font-size:12.5px}
+.btn{background:var(--accent);color:#fff;border:0;padding:9px 16px;border-radius:9px;font-weight:600;cursor:pointer;font-size:13.5px}
+.btn:hover{background:#1d4ed8}.btn:disabled{opacity:.55;cursor:wait}
+.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--line)}
+.btn.ghost:hover{background:#eff6ff}.btn.danger{background:var(--bad)}.btn.danger:hover{background:#b91c1c}
+.btn.small{padding:6px 11px;font-size:12.5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:180px}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+label{font-size:12.5px;color:var(--muted);font-weight:600;display:block;margin:0 0 5px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid #bfdbfe;border-color:var(--accent)}
+.field{margin-bottom:13px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:640px){.formgrid{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:9px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:#f8fafc}tr.low td{background:#fffbeb}
+.tablewrap{overflow-x:auto}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:14px;color:var(--muted);font-size:13px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+.toolbar .grow{max-width:340px}.toolbar select{width:auto}
+.empty{text-align:center;color:var(--muted);padding:38px 16px}
+.empty .big{font-size:30px;margin-bottom:8px}
+.loading{color:var(--muted);padding:28px;text-align:center}
+.spinner{display:inline-block;width:18px;height:18px;border:3px solid #bfdbfe;border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-4px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;padding:8px 15px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:#f8fafc;padding:7px 12px;border-radius:999px;cursor:pointer;font-size:12.5px;color:#334155}
+.chips button:hover{background:#eff6ff;border-color:#bfdbfe}
+.alert{display:flex;gap:12px;padding:12px 14px;border-radius:10px;margin-bottom:10px;border:1px solid}
+.alert.high,.alert.critical{background:#fef2f2;border-color:#fecaca}
+.alert.medium,.alert.warning{background:#fffbeb;border-color:#fde68a}
+.alert.low,.alert.info{background:#f0f9ff;border-color:#bae6fd}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:8px 16px;font-size:13.5px}
+.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0}
+/* ---------- topbar search / notifications ---------- */
+.searchwrap{position:relative;flex:1;max-width:460px}
+.dropdown{position:absolute;top:calc(100% + 8px);left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(15,23,42,.16);z-index:60;max-height:380px;overflow:auto}
+.dropdown .item{padding:11px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer}
+.dropdown .item:hover{background:#f8fafc}.dropdown .item:last-child{border-bottom:0}
+.iconbtn{position:relative;background:#fff;border:1px solid var(--line);width:40px;height:40px;border-radius:10px;cursor:pointer;font-size:17px}
+.iconbtn .count{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;font-size:10.5px;font-weight:800;min-width:19px;height:19px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.bellwrap{position:relative}.bellwrap .dropdown{left:auto;right:0;width:360px}
+/* ---------- chat ---------- */
+.chatlog{display:flex;flex-direction:column;gap:14px;max-height:56vh;overflow-y:auto;padding:4px 2px}
+.msg{max-width:86%;padding:12px 15px;border-radius:14px;line-height:1.55}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:#f1f5f9;border:1px solid var(--line);border-bottom-left-radius:4px;width:86%}
+.msg.refused{background:#fef2f2;border-color:#fecaca}
+.msg .meta{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap}
+.msg table{background:#fff;border-radius:8px;margin-top:10px}
+/* ---------- modal / toast ---------- */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:34px 16px}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:640px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.modal.wide{max-width:820px}
+#toasts{position:fixed;bottom:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:10px}
+.toast{background:#0f172a;color:#fff;padding:13px 17px;border-radius:11px;box-shadow:0 12px 30px rgba(0,0,0,.25);max-width:380px;font-size:13.5px}
+.toast.error{background:#991b1b}.toast.success{background:#065f46}
+.itemrow{display:grid;grid-template-columns:1fr 90px 120px 110px 36px;gap:9px;align-items:end;margin-bottom:9px}
+@media(max-width:700px){.itemrow{grid-template-columns:1fr 70px 90px 32px}.itemrow .pricecell{display:none}}
+/* ---------- login ---------- */
+#loginWrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0f1e33,#1e3a5f 55%,#2563eb);padding:20px}
+.loginCard{background:#fff;border-radius:18px;padding:34px;width:100%;max-width:460px;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.demoGrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.demoGrid button{font-size:11.5px;padding:8px 6px}
+.hamburger{display:none}
+@media(max-width:900px){
+  #sidebar{position:fixed;left:-240px;z-index:90;transition:left .2s;box-shadow:0 0 40px rgba(0,0,0,.3)}
+  #sidebar.open{left:0}.hamburger{display:block}
+  #content{padding:16px}.searchwrap{display:none}
+}
+
+/* ===== interactive / animated UI layer ===== */
+:root{--violet:#7c3aed;--pink:#db2777;--teal:#0d9488;--amber:#f59e0b}
+body{background:linear-gradient(135deg,#eef2ff,#f1f5f9 45%,#ecfeff);background-attachment:fixed}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes slideIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+@keyframes shimmer{from{background-position:-400px 0}to{background-position:400px 0}}
+@keyframes growBar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes growW{from{width:0}to{width:var(--w)}}
+@keyframes drawLine{to{stroke-dashoffset:0}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes pulseDot{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.35);opacity:1}}
+@keyframes gradientShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes toastBar{from{width:100%}to{width:0}}
+@keyframes ripple{to{transform:scale(4);opacity:0}}
+#content>*{animation:fadeUp .45s ease both}
+.card{transition:transform .25s ease,box-shadow .25s ease;border-radius:16px}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(37,99,235,.13)}
+.grid>.card,.kpis>.kpi{animation:fadeUp .55s ease both}
+.grid>.card:nth-child(2),.kpis>.kpi:nth-child(2){animation-delay:.07s}
+.grid>.card:nth-child(3),.kpis>.kpi:nth-child(3){animation-delay:.14s}
+.grid>.card:nth-child(4),.kpis>.kpi:nth-child(4){animation-delay:.21s}
+#sidebar{background:linear-gradient(180deg,#0b1526,#14263f 55%,#1e3a5f)}
+#nav a{transition:all .2s ease;position:relative}
+#nav a:hover{transform:translateX(4px)}
+#nav a.active{background:linear-gradient(90deg,var(--accent),var(--violet));box-shadow:0 6px 18px rgba(124,58,237,.35)}
+#nav a .ico{transition:transform .2s}#nav a:hover .ico{transform:scale(1.25) rotate(-6deg)}
+#topbar{background:rgba(255,255,255,.88);backdrop-filter:blur(10px)}
+.btn{background:linear-gradient(90deg,var(--accent),#4f46e5);transition:all .2s;position:relative;overflow:hidden}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(37,99,235,.35)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:#fff}.btn.ghost:hover{background:#eff6ff;box-shadow:0 6px 16px rgba(37,99,235,.15)}
+.btn .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.55);width:24px;height:24px;margin:-12px;pointer-events:none;animation:ripple .55s ease-out forwards}
+input,select,textarea{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(37,99,235,.15)}
+tbody tr{animation:fadeUp .4s ease both;transition:background .15s}
+tbody tr:nth-child(2){animation-delay:.03s}tbody tr:nth-child(3){animation-delay:.06s}
+tbody tr:nth-child(4){animation-delay:.09s}tbody tr:nth-child(5){animation-delay:.12s}
+tbody tr:nth-child(n+6){animation-delay:.15s}
+tr:hover td{background:#eef4ff}
+.tabs button,.chips button{transition:all .2s}
+.tabs button:hover,.chips button:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(37,99,235,.18)}
+.tabs button.active{background:linear-gradient(90deg,var(--accent),var(--violet))}
+.badge{transition:transform .15s}.badge:hover{transform:scale(1.08)}
+.badge.bad{animation:pulseDot 1.6s ease-in-out infinite}
+.iconbtn{transition:all .2s}.iconbtn:hover{transform:rotate(-8deg) scale(1.08);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.dropdown{animation:popIn .22s ease both;transform-origin:top center}
+.dropdown .item{transition:all .15s}.dropdown .item:hover{padding-left:20px;background:#eef4ff}
+.overlay{animation:fadeUp .2s ease both;backdrop-filter:blur(3px)}
+.modal{animation:popIn .3s cubic-bezier(.2,1.4,.4,1) both}
+.toast{animation:slideIn .35s ease both;position:relative;overflow:hidden}
+.toast::after{content:"";position:absolute;left:0;bottom:0;height:3px;background:rgba(255,255,255,.65);animation:toastBar 4.2s linear forwards}
+.msg{animation:fadeUp .35s ease both}
+.msg.user{background:linear-gradient(135deg,var(--accent),var(--violet))}
+.typing{display:inline-flex;gap:5px;padding:4px 2px}
+.typing i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulseDot 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.skeleton{padding:8px 0}
+.skeleton .sk{height:18px;border-radius:8px;margin-bottom:12px;background:linear-gradient(90deg,#e2e8f0 25%,#f1f5f9 50%,#e2e8f0 75%);background-size:800px 100%;animation:shimmer 1.3s infinite linear}
+.skeleton .sk.w40{width:40%}.skeleton .sk.w70{width:70%}.skeleton .sk.w55{width:55%}
+.alert{animation:fadeUp .45s ease both;transition:transform .2s}.alert:hover{transform:translateX(4px)}
+/* dashboard hero + KPI */
+.hero{border-radius:20px;padding:26px 28px;color:#fff;margin-bottom:18px;position:relative;overflow:hidden;
+ background:linear-gradient(120deg,#1d4ed8,#7c3aed,#db2777,#0ea5e9);background-size:300% 300%;animation:gradientShift 12s ease infinite;box-shadow:0 18px 40px rgba(124,58,237,.30)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14);animation:floaty 6s ease-in-out infinite}
+.hero::before{width:220px;height:220px;right:-60px;top:-90px}
+.hero::after{width:130px;height:130px;right:130px;bottom:-80px;animation-delay:1.4s}
+.hero h1{font-size:27px;position:relative;z-index:1}.hero .sub{opacity:.92;margin-top:5px;position:relative;z-index:1}
+.hero .actions{position:relative;z-index:1;display:flex;gap:10px;flex-wrap:wrap}
+.hero .btn{background:rgba(255,255,255,.96);color:#1d4ed8}
+.hero .btn.ghost2{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.5)}
+.kpi{position:relative;overflow:hidden;cursor:pointer}
+.kpi::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--kpi-grad,linear-gradient(90deg,#2563eb,#0ea5e9))}
+.kpi .icon{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:21px;background:var(--kpi-soft,#dbeafe);margin-bottom:10px;transition:transform .25s}
+.kpi:hover .icon{transform:scale(1.15) rotate(-7deg)}
+.kpi .v{font-size:29px}
+.kpi .spark{margin-top:8px}
+.chartbar{transform-box:fill-box;transform-origin:50% 100%;animation:growBar .8s cubic-bezier(.2,1.2,.4,1) both;transition:opacity .2s,filter .2s;cursor:pointer}
+.chartbar:hover{opacity:.82;filter:brightness(1.15)}
+.chartlabel{animation:fadeUp .6s ease both}
+.arealine{stroke-dasharray:1400;stroke-dashoffset:1400;animation:drawLine 1.6s ease forwards}
+.areafill{animation:fadeUp 1.2s ease both}
+.chartpoint{cursor:pointer;transition:r .15s}.chartpoint:hover{r:7}
+.hbarfill{width:var(--w);animation:growW 1s cubic-bezier(.2,1,.4,1) both}
+.donutseg{transition:stroke-width .2s,opacity .2s;cursor:pointer}.donutseg:hover{stroke-width:30;opacity:.85}
+.charttoggle{display:flex;gap:6px;flex-wrap:wrap}
+.charttoggle button{border:1px solid var(--line);background:#fff;padding:7px 14px;border-radius:999px;cursor:pointer;font-weight:600;color:var(--muted);transition:all .2s}
+.charttoggle button:hover{transform:translateY(-2px)}
+.charttoggle button.active{background:linear-gradient(90deg,var(--accent),var(--violet));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(124,58,237,.3)}
+/* login */
+#loginWrap{position:relative;overflow:hidden;background:linear-gradient(135deg,#0b1526,#1e3a5f,#4c1d95,#9d174d);background-size:300% 300%;animation:gradientShift 14s ease infinite}
+#loginWrap::before,#loginWrap::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.10);animation:floaty 7s ease-in-out infinite}
+#loginWrap::before{width:340px;height:340px;left:-110px;top:-130px}
+#loginWrap::after{width:240px;height:240px;right:-70px;bottom:-90px;animation-delay:1.2s}
+.loginCard{animation:popIn .55s cubic-bezier(.2,1.3,.4,1) both;position:relative;z-index:1}
+.demoGrid button{transition:all .18s}.demoGrid button:hover{transform:translateY(-2px) scale(1.02)}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#c3cede;border-radius:99px}::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<script>
+"use strict";
+/* =====================================================================
+   Shivaizer ERP SPA
+   Sections: helpers -> API -> auth/shell -> router -> pages -> boot
+   ===================================================================== */
+
+/* ---------------- helpers (XSS-safe rendering) ---------------- */
+const $ = (sel, el=document) => el.querySelector(sel);
+const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+/** Escape ALL API/user data before injecting into HTML. */
+function esc(v){
+  if(v===null||v===undefined) return "";
+  return String(v).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+const inr = v => "₹" + Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const num = v => Number(v||0).toLocaleString("en-IN");
+const today = () => new Date().toISOString().slice(0,10);
+function fmtDate(v){ return v ? esc(String(v).slice(0,10)) : "—"; }
+function fmtDateTime(v){ return v ? esc(String(v).replace("T"," ").slice(0,16)) : "—"; }
+function statusBadge(s){
+  const v=String(s||"").toLowerCase();
+  const cls = ["completed","delivered","received","paid","active"].includes(v) ? "good"
+    : ["cancelled","overdue","failed","inactive"].includes(v) ? "bad"
+    : ["pending","partial","partially_paid","draft","low"].includes(v) ? "warn" : "info";
+  return `<span class="badge ${cls}">${esc(String(s||"—").replace(/_/g," "))}</span>`;
+}
+function toast(message, type="success"){
+  const el=document.createElement("div");
+  el.className="toast "+type; el.textContent=message;
+  $("#toasts").appendChild(el);
+  setTimeout(()=>el.remove(), 4200);
+}
+const loadingHTML = `<div class="skeleton" aria-label="Loading"><div class="sk w40"></div><div class="sk w70"></div><div class="sk w55"></div><div class="sk w70"></div></div>`;
+const emptyHTML = (msg="No records found.") =>
+  `<div class="empty"><div class="big">🗂️</div>${esc(msg)}</div>`;
+
+/** Generic data table. columns: [{key,label,render?(row),align?}] */
+function tableHTML(columns, rows, rowClass){
+  if(!rows || !rows.length) return emptyHTML();
+  const head = columns.map(c=>`<th${c.align?` style="text-align:${c.align}"`:""}>${esc(c.label)}</th>`).join("");
+  const body = rows.map(r=>`<tr${rowClass?` class="${esc(rowClass(r)||"")}"`:""}>${
+    columns.map(c=>`<td${c.align?` style="text-align:${c.align}"`:""}>${
+      c.render ? c.render(r) : esc(r[c.key] ?? "—")}</td>`).join("")}</tr>`).join("");
+  return `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+/** Table from arbitrary report rows (keys become columns). */
+function genericTable(rows){
+  if(!rows || !rows.length) return emptyHTML("No data returned.");
+  const cols = Object.keys(rows[0]).map(k=>({
+    key:k, label:k.replace(/_/g," "),
+    render:r=>{
+      const v=r[k];
+      if(v===null||v===undefined) return "—";
+      if(typeof v==="number" && /(total|revenue|amount|price|cost|value|balance|spend|margin$)/i.test(k)) return inr(v);
+      if(typeof v==="number") return num(v);
+      return esc(v);
+    }}));
+  return tableHTML(cols, rows);
+}
+function pagerHTML(page,total,pageSize){
+  const pages=Math.max(1,Math.ceil(total/pageSize));
+  return `<div class="pager"><span>${num(total)} record(s) · page ${page} of ${pages}</span>
+    <button class="btn ghost small" ${page<=1?"disabled":""} onclick="changePage(${page-1})">← Prev</button>
+    <button class="btn ghost small" ${page>=pages?"disabled":""} onclick="changePage(${page+1})">Next →</button></div>`;
+}
+
+/* ---------------- API layer ---------------- */
+let token = sessionStorage.getItem("erp_token") || "";
+let currentUser = null;
+try{ currentUser = JSON.parse(sessionStorage.getItem("erp_user")||"null"); }catch(e){ currentUser=null; }
+
+async function api(path, opts={}){
+  const headers={"Content-Type":"application/json", ...(opts.headers||{})};
+  if(token) headers.Authorization="Bearer "+token;
+  let res;
+  try{
+    res = await fetch(path,{...opts,headers,
+      body: opts.body!==undefined && typeof opts.body!=="string" ? JSON.stringify(opts.body) : opts.body});
+  }catch(e){ return {status:0, body:{detail:"Network error — is the server running?"}}; }
+  let body={};
+  try{ body=await res.json(); }catch(e){ body={}; }
+  if(res.status===401 && !path.includes("/api/login")){ logout(false); }
+  return {status:res.status, body};
+}
+const apiGet = p => api(p);
+const apiSend = (method,p,body) => api(p,{method,body});
+function errMsg(body, fallback="Something went wrong"){
+  if(!body) return fallback;
+  if(typeof body.detail==="string") return body.detail;
+  if(Array.isArray(body.detail)) return body.detail.map(d=>d.msg||JSON.stringify(d)).join("; ");
+  return body.answer || body.message || fallback;
+}
+
+/* ---------------- navigation (role-aware UX; backend enforces) ---------------- */
+const NAV = [
+  {group:"Overview"},
+  {route:"dashboard", label:"Dashboard", icon:"📊", roles:["admin","sales","purchase","viewer"]},
+  {route:"copilot", label:"AI Copilot", icon:"🤖", roles:["admin","sales","purchase","viewer"]},
+  {group:"Sales"},
+  {route:"sales-orders", label:"Sales Orders", icon:"🧾", roles:["admin","sales"]},
+  {route:"customers", label:"Customers", icon:"👥", roles:["admin","sales"]},
+  {group:"Purchasing"},
+  {route:"purchase-orders", label:"Purchase Orders", icon:"🛒", roles:["admin","purchase"]},
+  {route:"vendors", label:"Vendors", icon:"🏭", roles:["admin","purchase"]},
+  {group:"Inventory"},
+  {route:"products", label:"Products", icon:"📦", roles:["admin","sales","purchase"]},
+  {route:"inventory", label:"Inventory", icon:"🏬", roles:["admin","sales","purchase"]},
+  {group:"Insights"},
+  {route:"reports", label:"Reports", icon:"📈", roles:["admin","sales","purchase","viewer"]},
+  {group:"Admin"},
+  {route:"users", label:"Users", icon:"🔐", roles:["admin"]},
+  {route:"audit", label:"Audit Log", icon:"🕵️", roles:["admin"]},
+  {route:"settings", label:"Settings", icon:"⚙️", roles:["admin","sales","purchase","viewer"]},
+  {group:"Account"},
+  {route:"profile", label:"Profile", icon:"👤", roles:["admin","sales","purchase","viewer"]},
+  {route:"help", label:"Help", icon:"❓", roles:["admin","sales","purchase","viewer"]},
+];
+const canSee = route => {
+  const item = NAV.find(n=>n.route===route);
+  return !item || (currentUser && item.roles.includes(currentUser.role));
+};
+
+function renderShell(){
+  const role = currentUser.role;
+  let navHTML="", lastGroupShown=false;
+  for(const item of NAV){
+    if(item.group){ navHTML+=`<div class="group" data-group="${esc(item.group)}">${esc(item.group)}</div>`; continue; }
+    if(!item.roles.includes(role)) continue;
+    navHTML+=`<a href="#/${item.route}" data-route="${item.route}"><span class="ico">${item.icon}</span>${esc(item.label)}</a>`;
+  }
+  $("#app").innerHTML = `
+  <div id="shell">
+    <aside id="sidebar">
+      <div class="brand"><div class="logo">Shivaizer <span>ERP</span></div>
+        <div class="tag">AI Copilot · Multi-tenant</div></div>
+      <nav id="nav">${navHTML}</nav>
+      <div class="sidefoot">${esc(currentUser.name||currentUser.email)}<br>
+        <span class="muted">${esc(currentUser.email)}</span></div>
+    </aside>
+    <div id="main">
+      <header id="topbar">
+        <button class="iconbtn hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <span class="badge">${esc(currentUser.tenant_name||currentUser.tenant_id)}</span>
+        <span class="badge role">${esc(role)}</span>
+        <div class="searchwrap">
+          <input id="globalSearch" placeholder="🔎 Search customers, vendors, products, orders…" autocomplete="off">
+          <div id="searchResults"></div>
+        </div>
+        <div class="grow"></div>
+        <div class="bellwrap">
+          <button class="iconbtn" id="bellBtn" title="Notifications">🔔<span class="count" id="bellCount" style="display:none">0</span></button>
+          <div id="bellDropdown"></div>
+        </div>
+        <button class="btn ghost small" onclick="logout()">Logout</button>
+      </header>
+      <main id="content"></main>
+    </div>
+  </div>`;
+  wireTopbar();
+  refreshBell();
+}
+function setActiveNav(route){
+  $$("#nav a").forEach(a=>a.classList.toggle("active", a.dataset.route===route));
+  $("#sidebar")?.classList.remove("open");
+}
+function logout(notify=true){
+  token=""; currentUser=null;
+  sessionStorage.removeItem("erp_token"); sessionStorage.removeItem("erp_user");
+  location.hash="#/login"; renderLogin();
+  if(notify) toast("Logged out");
+}
+
+/* ---------------- topbar: global search + notifications ---------------- */
+let searchTimer=null;
+function wireTopbar(){
+  const input=$("#globalSearch");
+  input?.addEventListener("input", ()=>{
+    clearTimeout(searchTimer);
+    const q=input.value.trim();
+    if(q.length<2){ $("#searchResults").innerHTML=""; return; }
+    searchTimer=setTimeout(async ()=>{
+      const {status,body}=await apiGet("/api/search?q="+encodeURIComponent(q));
+      const box=$("#searchResults"); if(!box) return;
+      if(status!==200 || !body.results?.length){
+        box.innerHTML=`<div class="dropdown"><div class="item muted">No results for “${esc(q)}”</div></div>`; return;
+      }
+      box.innerHTML=`<div class="dropdown">${body.results.map(r=>`
+        <div class="item" onclick="goSearchResult('${esc(r.kind)}',${Number(r.id)||0})">
+          <span class="badge info">${esc(r.kind)}</span> <b>${esc(r.title)}</b>
+          <div class="muted small">${esc(r.subtitle||"")}</div></div>`).join("")}</div>`;
+    }, 280);
+  });
+  document.addEventListener("click", e=>{
+    if(!e.target.closest(".searchwrap")){ const b=$("#searchResults"); if(b) b.innerHTML=""; }
+    if(!e.target.closest(".bellwrap")){ const b=$("#bellDropdown"); if(b) b.innerHTML=""; }
+  });
+  $("#bellBtn")?.addEventListener("click", toggleBell);
+}
+function goSearchResult(kind,id){
+  $("#searchResults").innerHTML=""; $("#globalSearch").value="";
+  const map={customer:"customers",customers:"customers",vendor:"vendors",vendors:"vendors",
+    product:"products",products:"products","sales-order":"sales-orders",sales_order:"sales-orders",
+    "purchase-order":"purchase-orders",purchase_order:"purchase-orders",user:"users",users:"users"};
+  const route=map[kind]||"dashboard";
+  location.hash = id && ["sales-orders","purchase-orders"].includes(route)
+    ? `#/${route}/${id}` : `#/${route}`;
+}
+async function refreshBell(){
+  const {status,body}=await apiGet("/api/notifications?page=1&page_size=50");
+  if(status!==200) return;
+  const unread=(body.rows||[]).filter(n=>!n.is_read).length;
+  const el=$("#bellCount"); if(!el) return;
+  el.textContent=unread; el.style.display=unread?"flex":"none";
+}
+async function toggleBell(){
+  const box=$("#bellDropdown");
+  if(box.innerHTML){ box.innerHTML=""; return; }
+  box.innerHTML=`<div class="dropdown"><div class="item">${loadingHTML}</div></div>`;
+  const {status,body}=await apiGet("/api/notifications?page=1&page_size=15");
+  if(status!==200){ box.innerHTML=`<div class="dropdown"><div class="item err">${esc(errMsg(body))}</div></div>`; return; }
+  const rows=body.rows||[];
+  box.innerHTML=`<div class="dropdown">
+    <div class="item spread"><b>Notifications</b>
+      <button class="btn ghost small" onclick="markAllRead(event)">Mark all read</button></div>
+    ${rows.length?rows.map(n=>`
+      <div class="item" ${n.is_read?"":'style="background:#eff6ff"'} onclick="markRead(event,${Number(n.id)})">
+        <b>${esc(n.title)}</b> ${statusBadge(n.severity||"info")}
+        <div class="muted small">${esc(n.detail||"")}</div>
+        <div class="muted small">${fmtDateTime(n.created_at)}</div></div>`).join("")
+      : `<div class="item muted">No notifications.</div>`}
+  </div>`;
+}
+async function markRead(ev,id){
+  ev.stopPropagation();
+  await apiSend("POST",`/api/notifications/${id}/read`,{});
+  refreshBell(); toggleBell(); toggleBell();
+}
+async function markAllRead(ev){
+  ev.stopPropagation();
+  const {status,body}=await apiSend("POST","/api/notifications/read-all",{});
+  if(status===200){ toast("All notifications marked read"); refreshBell(); $("#bellDropdown").innerHTML=""; }
+  else toast(errMsg(body),"error");
+}
+
+/* ---------------- modal + generic form builder ---------------- */
+function openModal(title, bodyHTML, wide=false){
+  $("#modalRoot").innerHTML=`
+    <div class="overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal ${wide?"wide":""}" role="dialog" aria-label="${esc(title)}">
+        <div class="spread" style="margin-bottom:14px"><h2 style="margin:0">${esc(title)}</h2>
+        <button class="btn ghost small" onclick="closeModal()">✕</button></div>
+        ${bodyHTML}
+      </div></div>`;
+}
+function closeModal(){ $("#modalRoot").innerHTML=""; }
+function confirmDialog(title, message, confirmLabel="Delete"){
+  return new Promise(resolve=>{
+    openModal(title, `<p>${esc(message)}</p>
+      <div class="row" style="justify-content:flex-end;margin-top:18px">
+        <button class="btn ghost" id="cfNo">Cancel</button>
+        <button class="btn danger" id="cfYes">${esc(confirmLabel)}</button></div>`);
+    $("#cfNo").onclick=()=>{closeModal();resolve(false);};
+    $("#cfYes").onclick=()=>{closeModal();resolve(true);};
+  });
+}
+/** fields: [{name,label,type?,required?,options?:[{value,label}],value?,step?,placeholder?}] */
+function formHTML(id, fields, submitLabel="Save"){
+  const inputs=fields.map(f=>{
+    const req=f.required?"required":"";
+    let control;
+    if(f.type==="select"){
+      control=`<select name="${esc(f.name)}" ${req}>${(f.options||[]).map(o=>
+        `<option value="${esc(o.value)}" ${String(o.value)===String(f.value??"")?"selected":""}>${esc(o.label)}</option>`).join("")}</select>`;
+    }else if(f.type==="textarea"){
+      control=`<textarea name="${esc(f.name)}" rows="3" ${req} placeholder="${esc(f.placeholder||"")}">${esc(f.value??"")}</textarea>`;
+    }else if(f.type==="checkbox"){
+      control=`<input type="checkbox" name="${esc(f.name)}" ${f.value?"checked":""} style="width:auto">`;
+    }else{
+      control=`<input name="${esc(f.name)}" type="${esc(f.type||"text")}" value="${esc(f.value??"")}"
+        ${f.step?`step="${esc(f.step)}"`:""} ${req} placeholder="${esc(f.placeholder||"")}">`;
+    }
+    return `<div class="field"><label>${esc(f.label)}${f.required?" *":""}</label>${control}</div>`;
+  }).join("");
+  return `<form id="${esc(id)}"><div class="formgrid">${inputs}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:8px">
+      <button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button type="submit" class="btn">${esc(submitLabel)}</button></div></form>`;
+}
+function readForm(form, fields){
+  const fd=new FormData(form), out={};
+  for(const f of fields){
+    if(f.type==="checkbox"){ out[f.name]=!!form.elements[f.name]?.checked; continue; }
+    let v=fd.get(f.name);
+    if(f.type==="number"){ v = v===""||v===null ? null : Number(v); }
+    out[f.name]=v;
+  }
+  return out;
+}
+
+/* ---------------- router ----------------
+   Hash routes: #/dashboard  #/sales-orders  #/sales-orders/123 ... */
+let pageState={page:1,q:"",status:"",category:"",tab:""};
+function parseRoute(){
+  const raw=(location.hash||"#/dashboard").replace(/^#\//,"");
+  const [route,id]=raw.split("/");
+  return {route:route||"dashboard", id:id?Number(id):null};
+}
+function changePage(p){ pageState.page=p; renderRoute(false); }
+async function renderRoute(resetState=true){
+  if(!token || !currentUser){ renderLogin(); return; }
+  if(!$("#shell")) renderShell();
+  const {route,id}=parseRoute();
+  if(resetState) pageState={page:1,q:"",status:"",category:"",tab:""};
+  setActiveNav(route);
+  const content=$("#content");
+  if(!canSee(route)){
+    content.innerHTML=`<div class="card">${emptyHTML("Your role does not have access to this page. The backend enforces this too.")}</div>`;
+    return;
+  }
+  const pages={
+    "dashboard":pageDashboard, "copilot":pageCopilot,
+    "sales-orders":()=>pageOrders("sales",id), "purchase-orders":()=>pageOrders("purchase",id),
+    "customers":()=>pageEntity("customers"), "vendors":()=>pageEntity("vendors"),
+    "products":()=>pageEntity("products"), "inventory":pageInventory,
+    "reports":pageReports, "users":pageUsers, "audit":pageAudit,
+    "settings":pageSettings, "profile":pageProfile, "help":pageHelp,
+  };
+  content.innerHTML=loadingHTML;
+  try{ await (pages[route]||pageDashboard)(); }
+  catch(e){ content.innerHTML=`<div class="card"><p class="err">Failed to load page: ${esc(e.message)}</p></div>`; }
+  window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",()=>renderRoute(true));
+
+/* ---------------- login ---------------- */
+const DEMO_USERS=[
+  "admin@acme.example","sales@acme.example","purchase@acme.example","viewer@acme.example",
+  "admin@nova.example","sales@nova.example","purchase@nova.example","viewer@nova.example",
+  "admin@zenith.example","sales@zenith.example","purchase@zenith.example","viewer@zenith.example"];
+// 24 demo users total (8 per tenant); quick-login shows the 4 main roles x 3 tenants.
+function renderLogin(){
+  $("#app").innerHTML=`
+  <div id="loginWrap"><div class="loginCard">
+    <div class="logo" style="font-size:24px;font-weight:800">Shivaizer <span style="color:var(--accent)">ERP</span></div>
+    <p class="muted" style="margin:6px 0 20px">AI Copilot · secure multi-tenant ERP</p>
+    <form id="loginForm">
+      <div class="field"><label>Email</label>
+        <input id="loginEmail" type="email" required value="admin@acme.example" autocomplete="username"></div>
+      <div class="field"><label>Password</label>
+        <input id="loginPassword" type="password" required value="Demo@123" autocomplete="current-password"></div>
+      <p class="err" id="loginErr"></p>
+      <button class="btn" style="width:100%;padding:12px" id="loginBtn">Login</button>
+    </form>
+    <p class="muted small" style="margin:18px 0 4px">Demo users (password <b>Demo@123</b>) — click to login:</p>
+    <div class="demoGrid">${DEMO_USERS.map(e=>
+      `<button class="btn ghost" onclick="quickLogin('${e}')">${esc(e)}</button>`).join("")}</div>
+    <p class="muted small" style="margin-top:16px">Two tenants (Acme Traders, Nova Retail) × four roles.
+      Tenant isolation and RBAC are enforced by the backend, not this page.</p>
+  </div></div>`;
+  $("#loginForm").addEventListener("submit", async e=>{
+    e.preventDefault();
+    await doLogin($("#loginEmail").value.trim(), $("#loginPassword").value);
+  });
+}
+function quickLogin(email){ $("#loginEmail").value=email; $("#loginPassword").value="Demo@123"; doLogin(email,"Demo@123"); }
+async function doLogin(email,password){
+  const btn=$("#loginBtn"); if(btn){btn.disabled=true;btn.textContent="Logging in…";}
+  const {status,body}=await apiSend("POST","/api/login",{email,password});
+  if(status!==200){
+    const err=$("#loginErr"); if(err) err.textContent=errMsg(body,"Login failed");
+    if(btn){btn.disabled=false;btn.textContent="Login";}
+    return;
+  }
+  token=body.access_token; currentUser=body.user;
+  sessionStorage.setItem("erp_token",token);
+  sessionStorage.setItem("erp_user",JSON.stringify(currentUser));
+  toast(`Welcome, ${currentUser.name||currentUser.email} (${currentUser.tenant_name})`);
+  location.hash="#/dashboard";
+  renderShell(); renderRoute(true);
+}
+
+/* ---------------- dashboard + SVG charts ---------------- */
+/** Simple SVG bar chart. data: [{label,value}] */
+function barChart(data, color="#2563eb", money=true){
+  if(!data?.length) return emptyHTML("No chart data yet.");
+  const max=Math.max(...data.map(d=>Number(d.value)||0),1);
+  const W=560,H=210,pad=34,bw=Math.min(56,(W-pad*2)/data.length*0.62);
+  const step=(W-pad*2)/data.length;
+  const bars=data.map((d,i)=>{
+    const v=Number(d.value)||0, h=(H-58)*v/max, x=pad+i*step+(step-bw)/2, y=H-34-h;
+    return `<rect class="chartbar" style="animation-delay:${i*0.07}s" x="${x}" y="${y}" width="${bw}" height="${h}" rx="6" fill="url(#barGrad)">
+        <title>${esc(d.label)}: ${money?inr(v):num(v)}</title></rect>
+      <text class="chartlabel" style="animation-delay:${0.25+i*0.07}s" x="${x+bw/2}" y="${y-6}" text-anchor="middle" font-size="10.5" fill="#475569">${money?"₹"+Math.round(v/1000)+"k":num(v)}</text>
+      <text x="${x+bw/2}" y="${H-14}" text-anchor="middle" font-size="10.5" fill="#64748b">${esc(d.label)}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img"><defs><linearGradient id="barGrad" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+    <line x1="${pad}" y1="${H-34}" x2="${W-pad}" y2="${H-34}" stroke="#e2e8f0"/>${bars}</svg>`;
+}
+/** Horizontal category bars. data: [{label,value}] */
+function hBars(data){
+  if(!data?.length) return emptyHTML("No category data yet.");
+  const max=Math.max(...data.map(d=>Number(d.value)||0),1);
+  return data.map(d=>`
+    <div style="margin-bottom:11px">
+      <div class="spread small"><span>${esc(d.label)}</span><b>${inr(d.value)}</b></div>
+      <div style="background:#e2e8f0;border-radius:999px;height:9px;margin-top:4px">
+        <div class="hbarfill" style="--w:${Math.max(2,(Number(d.value)||0)/max*100)}%;background:linear-gradient(90deg,#2563eb,#7c3aed,#db2777);height:9px;border-radius:999px"></div>
+      </div></div>`).join("");
+}
+
+/** Tiny animated sparkline. data: [numbers] */
+function sparkline(data,color="#2563eb"){
+  const vals=(data||[]).map(Number).filter(v=>!isNaN(v));
+  if(vals.length<2) return "";
+  const max=Math.max(...vals,1), min=Math.min(...vals,0), W=180,H=38;
+  const pts=vals.map((v,i)=>[i/(vals.length-1)*(W-8)+4, H-4-((v-min)/(max-min||1))*(H-10)]);
+  const line=pts.map(q=>q.join(",")).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" style="width:100%;height:38px" aria-hidden="true">
+    <polygon class="areafill" points="4,${H} ${line} ${W-4},${H}" fill="${color}" opacity="0.13"/>
+    <polyline class="arealine" points="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="3.5" fill="${color}"/></svg>`;
+}
+/** Animated area/line chart with hover points. data:[{label,value}] */
+function areaChart(data,color="#2563eb"){
+  if(!data?.length) return emptyHTML("No chart data yet.");
+  const W=640,H=240,pad=42,max=Math.max(...data.map(d=>Number(d.value)||0),1);
+  const pts=data.map((d,i)=>[pad+i*(W-pad*2)/Math.max(1,data.length-1),
+                              H-38-((Number(d.value)||0)/max)*(H-72)]);
+  const line=pts.map(q=>q.join(",")).join(" ");
+  const grid=[0.25,0.5,0.75,1].map(f=>`<line x1="${pad}" x2="${W-pad}" y1="${H-38-f*(H-72)}" y2="${H-38-f*(H-72)}" stroke="#e2e8f0" stroke-dasharray="4 5"/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">
+    <defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${color}" stop-opacity=".38"/><stop offset="1" stop-color="${color}" stop-opacity=".02"/>
+    </linearGradient></defs>${grid}
+    <polygon class="areafill" points="${pad},${H-38} ${line} ${W-pad},${H-38}" fill="url(#areaGrad)"/>
+    <polyline class="arealine" points="${line}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map((q,i)=>`<circle class="chartpoint" cx="${q[0]}" cy="${q[1]}" r="5" fill="#fff" stroke="${color}" stroke-width="3">
+        <title>${esc(data[i].label)}: ${inr(data[i].value)}</title></circle>
+      <text x="${q[0]}" y="${H-14}" text-anchor="middle" font-size="11" fill="#64748b">${esc(data[i].label)}</text>`).join("")}
+  </svg>`;
+}
+/** Interactive donut. data:[{label,value}] */
+function donutChart(data){
+  if(!data?.length) return emptyHTML("No category data yet.");
+  const colors=["#2563eb","#7c3aed","#db2777","#0d9488","#f59e0b","#0ea5e9","#65a30d","#dc2626"];
+  const total=data.reduce((a,d)=>a+(Number(d.value)||0),0)||1, R=74, C=2*Math.PI*R;
+  let offset=0;
+  const segs=data.map((d,i)=>{
+    const frac=(Number(d.value)||0)/total, len=frac*C;
+    const seg=`<circle class="donutseg" cx="100" cy="100" r="${R}" fill="none" stroke="${colors[i%colors.length]}"
+      stroke-width="24" stroke-dasharray="${Math.max(0,len-3)} ${C-len+3}" stroke-dashoffset="${-offset}"
+      transform="rotate(-90 100 100)"><title>${esc(d.label)}: ${inr(d.value)} (${Math.round(frac*100)}%)</title></circle>`;
+    offset+=len; return seg;
+  }).join("");
+  const legend=data.map((d,i)=>`<div class="spread small" style="margin-bottom:7px">
+      <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${colors[i%colors.length]};margin-right:7px"></span>${esc(d.label)}</span>
+      <b>${Math.round((Number(d.value)||0)/total*100)}%</b></div>`).join("");
+  return `<div class="row" style="align-items:center">
+    <svg viewBox="0 0 200 200" style="width:190px;height:190px;flex:0 0 auto" role="img">${segs}
+      <text x="100" y="96" text-anchor="middle" font-size="15" font-weight="800" fill="#0f172a">${inr(total)}</text>
+      <text x="100" y="115" text-anchor="middle" font-size="11" fill="#64748b">total</text></svg>
+    <div class="grow">${legend}</div></div>`;
+}
+/** Count-up animation for KPI numbers (data-count + data-format). */
+function animateKPIs(){
+  $$(".kpi .v[data-count]").forEach(el=>{
+    const target=Number(el.dataset.count)||0, fmt=el.dataset.format||"num", dur=1100, t0=performance.now();
+    function frame(now){
+      const k=Math.min(1,(now-t0)/dur), eased=1-Math.pow(1-k,3), v=target*eased;
+      el.textContent = fmt==="inr" ? inr(v) : fmt==="units" ? num(Math.round(v))+" units" : num(Math.round(v));
+      if(k<1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+let dashCharts={};
+function setDashChart(mode,btn){
+  $$(".charttoggle button").forEach(b=>b.classList.toggle("active",b===btn));
+  const box=$("#dashChart"); if(!box) return;
+  box.innerHTML = mode==="sales" ? areaChart(dashCharts.sales,"#2563eb")
+    : mode==="purchases" ? areaChart(dashCharts.purchases,"#0d9488")
+    : barChart(dashCharts.sales,"#7c3aed");
+}
+
+async function pageDashboard(){
+  const {status,body}=await apiGet("/api/dashboard");
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const s=body.sales?.[0], p=body.purchases?.[0], inv=body.inventory?.[0];
+  const charts=body.charts||{};
+  dashCharts={
+    sales:(charts.sales_by_month||[]).map(m=>({label:m.month,value:m.sales_total})),
+    purchases:(charts.purchases_by_month||[]).map(m=>({label:m.month,value:m.purchase_total??m.sales_total})),
+  };
+  const kpis=[];
+  if(s) kpis.push({t:"Total Sales",raw:s.sales_total,fmt:"inr",icon:"💰",soft:"#dbeafe",
+    grad:"linear-gradient(90deg,#2563eb,#0ea5e9)",spark:dashCharts.sales.map(d=>d.value),color:"#2563eb",route:"sales-orders",
+    sub:`${num(s.order_count)} orders · avg ${inr(s.average_order_value)}`});
+  if(p) kpis.push({t:"Total Purchases",raw:p.purchase_total,fmt:"inr",icon:"🛒",soft:"#ccfbf1",
+    grad:"linear-gradient(90deg,#0d9488,#65a30d)",spark:dashCharts.purchases.map(d=>d.value),color:"#0d9488",route:"purchase-orders",
+    sub:`${num(p.order_count)} orders · avg ${inr(p.average_order_value)}`});
+  if(inv) kpis.push({t:"Inventory",raw:inv.total_units,fmt:"units",icon:"📦",soft:"#ede9fe",
+    grad:"linear-gradient(90deg,#7c3aed,#db2777)",spark:[],color:"#7c3aed",route:"inventory",
+    sub:`${num(inv.product_count)} products · ${num(inv.low_stock_count)} low stock`+
+      (inv.inventory_cost_value!==undefined?` · cost value ${inr(inv.inventory_cost_value)}`:"")});
+  if(body.low_stock) kpis.push({t:"Low Stock Alerts",raw:body.low_stock.length,fmt:"num",icon:"⚠️",soft:"#fef3c7",
+    grad:"linear-gradient(90deg,#f59e0b,#dc2626)",spark:[],color:"#d97706",route:"inventory",
+    sub:body.low_stock[0]?`Lowest: ${body.low_stock[0].product_name} (${body.low_stock[0].quantity} left)`:"All stocked"});
+  const hour=new Date().getHours();
+  const greet=hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
+  $("#content").innerHTML=`
+    <div class="hero"><div class="spread">
+      <div><h1>${greet}, ${esc((currentUser.name||currentUser.email).split(" ")[0])} 👋</h1>
+      <div class="sub">${esc(body.tenant_name||currentUser.tenant_name)} · ${esc(currentUser.role)} view ·
+        live data from your tenant database only</div></div>
+      <div class="actions">
+        <a class="btn" href="#/copilot">🤖 Ask Copilot</a>
+        <a class="btn ghost2" href="#/reports">📈 Reports</a>
+      </div></div></div>
+    <div class="grid kpis" style="margin-bottom:18px">
+      ${kpis.map(k=>`<div class="card kpi" style="margin:0;--kpi-grad:${k.grad};--kpi-soft:${k.soft}"
+          onclick="location.hash='#/${k.route}'" title="Open ${esc(k.t)}">
+        <div class="icon">${k.icon}</div><div class="t">${esc(k.t)}</div>
+        <div class="v" data-count="${Number(k.raw)||0}" data-format="${k.fmt}">0</div>
+        <div class="s">${esc(k.sub)}</div>${sparkline(k.spark,k.color)}</div>`).join("")}
+    </div>
+    ${(body.alerts?.length)?`<div class="card"><h2>⚠️ Alerts</h2>
+      ${body.alerts.map((a,i)=>`<div class="alert ${esc(a.severity||"info")}" style="animation-delay:${i*0.08}s">
+        <div><b>${esc(a.title)}</b><div class="muted small">${esc(a.detail||"")}</div></div></div>`).join("")}</div>`:""}
+    ${(dashCharts.sales.length||dashCharts.purchases.length)?`<div class="card">
+      <div class="spread" style="margin-bottom:10px"><h2 style="margin:0">📊 Business Trend</h2>
+        <div class="charttoggle">
+          ${dashCharts.sales.length?`<button class="active" onclick="setDashChart('sales',this)">Sales trend</button>
+          <button onclick="setDashChart('bars',this)">Sales bars</button>`:""}
+          ${dashCharts.purchases.length?`<button onclick="setDashChart('purchases',this)">Purchases trend</button>`:""}
+        </div></div>
+      <div id="dashChart">${areaChart(dashCharts.sales.length?dashCharts.sales:dashCharts.purchases,
+        dashCharts.sales.length?"#2563eb":"#0d9488")}</div>
+      <p class="muted small" style="margin:6px 0 0">Hover any point or bar to see the exact value.</p></div>`:""}
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+      ${charts.sales_by_category?`<div class="card"><h2>🎯 Sales by Category</h2>
+        ${donutChart(charts.sales_by_category.map(c=>({label:c.category,value:c.revenue})))}</div>
+      <div class="card"><h2>🏆 Category Revenue</h2>
+        ${hBars(charts.sales_by_category.map(c=>({label:c.category,value:c.revenue})))}</div>`:""}
+    </div>
+    ${body.low_stock?.length?`<div class="card"><div class="spread"><h2 style="margin:0">⚠️ Low Stock Items</h2>
+        <a href="#/inventory">Open inventory →</a></div><div style="height:10px"></div>
+      ${tableHTML([
+        {key:"sku",label:"SKU"},{key:"product_name",label:"Product"},{key:"category",label:"Category"},
+        {key:"quantity",label:"Qty",align:"right"},{key:"reorder_level",label:"Reorder at",align:"right"}],
+        body.low_stock,()=>"low")}</div>`:""}
+    ${body.recent_activity?.length?`<div class="card"><h2>🕵️ Recent Activity</h2>
+      ${tableHTML([
+        {label:"Time",render:r=>fmtDateTime(r.ts)},{key:"user_email",label:"User"},
+        {key:"action",label:"Action"},{key:"detail",label:"Detail"},
+        {label:"Allowed",render:r=>r.allowed?'<span class="badge good">yes</span>':'<span class="badge bad">denied</span>'}],
+        body.recent_activity)}</div>`:""}`;
+  animateKPIs();
+}
+
+/* ---------------- AI Copilot chat ---------------- */
+let chatMessages=[]; // {role:"user"|"bot", text, rows?, tool?, selector?, refused?}
+async function pageCopilot(){
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px">
+      <div><h1>AI Copilot</h1>
+      <div class="muted">Ask about ${esc(currentUser.tenant_name)} sales, purchases, vendors &amp; inventory.
+      Answers use only data your <b>${esc(currentUser.role)}</b> role may access.</div></div>
+      <button class="btn ghost" onclick="clearChat()">Clear chat</button>
+    </div>
+    <div class="card">
+      <div class="chips" id="suggestions" style="margin-bottom:14px"></div>
+      <div class="chatlog" id="chatlog"></div>
+      <form id="askForm" class="row" style="margin-top:14px">
+        <div class="grow"><input id="askInput" placeholder="e.g. Which items are low in stock?" autocomplete="off"></div>
+        <button class="btn" id="askBtn">Ask</button>
+      </form>
+      <p class="muted small" style="margin:10px 0 0">The AI selects an allowlisted report tool — it never writes SQL
+      and never sees another tenant's data. The backend re-checks your role on every question.</p>
+    </div>`;
+  renderChat();
+  $("#askForm").addEventListener("submit",e=>{e.preventDefault();askCopilot($("#askInput").value);});
+  // Suggestion chips + previous history (best-effort; page works without them)
+  const [sug,hist]=await Promise.all([apiGet("/api/copilot/suggestions"),apiGet("/api/chat/history")]);
+  const defaults=["What are total sales?","Show top 5 customers","Which items are low in stock?",
+    "Which vendor did we spend the most with?","Show inventory summary","Outstanding receivables?"];
+  const chips=(sug.body?.suggestions?.length?sug.body.suggestions:defaults);
+  const box=$("#suggestions");
+  if(box) box.innerHTML=chips.map(q=>
+    `<button onclick="askCopilot(this.textContent)">${esc(q)}</button>`).join("");
+  if(hist.body?.rows?.length && !chatMessages.length){
+    chatMessages=hist.body.rows.slice().reverse().flatMap(r=>[
+      {role:"user",text:r.question},
+      {role:"bot",text:r.answer,tool:r.tool,selector:"history"}]);
+    renderChat();
+  }
+  $("#askInput")?.focus();
+}
+function renderChat(){
+  const log=$("#chatlog"); if(!log) return;
+  log.innerHTML = chatMessages.length ? chatMessages.map(m=>{
+    if(m.role==="user") return `<div class="msg user">${esc(m.text)}</div>`;
+    if(m.typing) return `<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>`;
+    return `<div class="msg bot ${m.refused?"refused":""}">
+      <div>${esc(m.text)}</div>
+      ${m.rows?.length?genericTable(m.rows):""}
+      <div class="meta">
+        ${m.tool?`<span class="badge info">tool: ${esc(m.tool)}</span>`:""}
+        ${m.selector?`<span class="badge grey">selector: ${esc(m.selector)}</span>`:""}
+        ${m.refused?`<span class="badge bad">refused by backend</span>`:""}
+      </div></div>`;
+  }).join("") : `<div class="empty"><div class="big">🤖</div>Ask a question or tap a suggestion above.</div>`;
+  log.scrollTop=log.scrollHeight;
+}
+function clearChat(){ chatMessages=[]; renderChat(); }
+async function askCopilot(question){
+  question=String(question||"").trim(); if(!question) return;
+  const input=$("#askInput"); if(input) input.value="";
+  chatMessages.push({role:"user",text:question});
+  chatMessages.push({role:"bot",typing:true});
+  renderChat();
+  const {status,body}=await apiSend("POST","/api/ask",{question});
+  chatMessages.pop();
+  if(status===200){
+    chatMessages.push({role:"bot",text:body.answer,rows:body.rows,tool:body.tool,selector:body.selector});
+  }else{
+    chatMessages.push({role:"bot",text:body.answer||errMsg(body),tool:body.tool,
+      selector:body.selector,refused:status===403||body.refused});
+  }
+  renderChat();
+}
+
+/* ---------------- generic entity CRUD (customers/vendors/products) ---------------- */
+const ENTITIES={
+  customers:{title:"Customers",icon:"👥",singular:"Customer",
+    columns:[
+      {key:"id",label:"ID"},{key:"name",label:"Name"},{key:"city",label:"City"},
+      {key:"email",label:"Email"},{key:"phone",label:"Phone"},
+      {label:"Status",render:r=>statusBadge(r.is_active===false||r.is_active===0?"inactive":"active")}],
+    fields:r=>[
+      {name:"name",label:"Name",required:true,value:r?.name},
+      {name:"city",label:"City",value:r?.city},
+      {name:"email",label:"Email",type:"email",value:r?.email},
+      {name:"phone",label:"Phone",value:r?.phone},
+      {name:"address",label:"Address",type:"textarea",value:r?.address}]},
+  vendors:{title:"Vendors",icon:"🏭",singular:"Vendor",
+    columns:[
+      {key:"id",label:"ID"},{key:"name",label:"Name"},{key:"city",label:"City"},
+      {key:"email",label:"Email"},{key:"phone",label:"Phone"},{key:"payment_terms",label:"Payment Terms"},
+      {label:"Status",render:r=>statusBadge(r.is_active===false||r.is_active===0?"inactive":"active")}],
+    fields:r=>[
+      {name:"name",label:"Name",required:true,value:r?.name},
+      {name:"city",label:"City",value:r?.city},
+      {name:"email",label:"Email",type:"email",value:r?.email},
+      {name:"phone",label:"Phone",value:r?.phone},
+      {name:"payment_terms",label:"Payment Terms",value:r?.payment_terms,placeholder:"e.g. Net 30"},
+      {name:"address",label:"Address",type:"textarea",value:r?.address}]},
+  products:{title:"Products",icon:"📦",singular:"Product",categoryFilter:true,
+    columns:[
+      {key:"sku",label:"SKU"},{key:"name",label:"Name"},{key:"category",label:"Category"},
+      {label:"Selling Price",align:"right",render:r=>inr(r.selling_price)},
+      // Cost column appears only when the API includes it for this role.
+      {key:"__cost",label:"Cost Price",align:"right",render:r=>"cost_price" in r?inr(r.cost_price):"—"},
+      {key:"unit",label:"Unit"},{label:"Tax %",align:"right",render:r=>esc(r.tax_rate??"—")},
+      {label:"Stock",align:"right",render:r=>r.quantity===undefined?"—":
+        (Number(r.quantity)<=Number(r.reorder_level||0)
+          ?`<span class="badge warn">${num(r.quantity)} low</span>`:num(r.quantity))},
+      {label:"Status",render:r=>statusBadge(r.is_active===false||r.is_active===0?"inactive":"active")}],
+    fields:r=>{
+      const f=[
+        {name:"sku",label:"SKU",required:true,value:r?.sku},
+        {name:"name",label:"Name",required:true,value:r?.name},
+        {name:"category",label:"Category",value:r?.category},
+        {name:"selling_price",label:"Selling Price (₹)",type:"number",step:"0.01",required:true,value:r?.selling_price},
+        {name:"unit",label:"Unit",value:r?.unit||"pcs"},
+        {name:"tax_rate",label:"Tax Rate %",type:"number",step:"0.01",value:r?.tax_rate??0},
+        {name:"reorder_level",label:"Reorder Level",type:"number",value:r?.reorder_level??0}];
+      // Only offer cost entry when this role receives cost data (or on create for admin/purchase).
+      if(!r || "cost_price" in r || ["admin","purchase"].includes(currentUser.role))
+        f.splice(4,0,{name:"cost_price",label:"Cost Price (₹)",type:"number",step:"0.01",value:r?.cost_price});
+      return f;
+    }},
+};
+function listQuery(extra={}){
+  const p=new URLSearchParams({page:pageState.page,page_size:10,...extra});
+  if(pageState.q) p.set("q",pageState.q);
+  if(pageState.status) p.set("status",pageState.status);
+  if(pageState.category) p.set("category",pageState.category);
+  return p.toString();
+}
+function toolbarHTML({statusOptions=null,category=false,placeholder="Search…"}={}){
+  return `<div class="toolbar">
+    <div class="grow"><label>Search</label>
+      <input id="listSearch" placeholder="${esc(placeholder)}" value="${esc(pageState.q)}"></div>
+    ${statusOptions?`<div><label>Status</label><select id="listStatus">
+      <option value="">All</option>${statusOptions.map(s=>
+        `<option ${pageState.status===s?"selected":""}>${esc(s)}</option>`).join("")}</select></div>`:""}
+    ${category?`<div><label>Category</label>
+      <input id="listCategory" placeholder="Category" value="${esc(pageState.category)}" style="width:150px"></div>`:""}
+    <button class="btn ghost" onclick="applyFilters()">Filter</button>
+  </div>`;
+}
+function applyFilters(){
+  pageState.q=$("#listSearch")?.value.trim()||"";
+  pageState.status=$("#listStatus")?.value||"";
+  pageState.category=$("#listCategory")?.value.trim()||"";
+  pageState.page=1; renderRoute(false);
+}
+async function pageEntity(entity){
+  const cfg=ENTITIES[entity];
+  const {status,body}=await apiGet(`/api/${entity}?${listQuery()}`);
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const rows=body.rows||[];
+  const cols=[...cfg.columns,{label:"Actions",render:r=>`
+    <button class="btn ghost small" onclick="editEntity('${entity}',${Number(r.id)})">Edit</button>
+    <button class="btn ghost small" onclick="deleteEntity('${entity}',${Number(r.id)},this.dataset.name)"
+      data-name="${esc(r.name||r.sku||r.id)}">Delete</button>`}];
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px">
+      <h1>${cfg.icon} ${esc(cfg.title)}</h1>
+      <button class="btn" onclick="editEntity('${entity}',null)">+ New ${esc(cfg.singular)}</button>
+    </div>
+    <div class="card">
+      ${toolbarHTML({category:cfg.categoryFilter,placeholder:`Search ${cfg.title.toLowerCase()}…`})}
+      ${rows.length?tableHTML(cols,rows):emptyHTML(`No ${cfg.title.toLowerCase()} found.`)}
+      ${pagerHTML(body.page||pageState.page, body.total??rows.length, body.page_size||10)}
+    </div>`;
+  $("#listSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+}
+async function editEntity(entity,id){
+  const cfg=ENTITIES[entity];
+  let record=null;
+  if(id){
+    const {status,body}=await apiGet(`/api/${entity}/${id}`);
+    if(status!==200){ toast(errMsg(body),"error"); return; }
+    record=body.record||body;
+  }
+  const fields=cfg.fields(record);
+  openModal(`${id?"Edit":"New"} ${cfg.singular}`, formHTML("entityForm",fields,id?"Save Changes":"Create"));
+  $("#entityForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const payload=readForm(e.target,fields);
+    const {status,body}=id
+      ? await apiSend("PUT",`/api/${entity}/${id}`,payload)
+      : await apiSend("POST",`/api/${entity}`,payload);
+    if(status>=200&&status<300){ closeModal(); toast(`${cfg.singular} ${id?"updated":"created"}`); renderRoute(false); }
+    else toast(errMsg(body),"error");
+  });
+}
+async function deleteEntity(entity,id,name){
+  const cfg=ENTITIES[entity];
+  if(!await confirmDialog(`Delete ${cfg.singular}`,
+      `Delete “${name}”? This is a soft delete — the record is deactivated, not erased.`)) return;
+  const {status,body}=await apiSend("DELETE",`/api/${entity}/${id}`);
+  if(status>=200&&status<300){ toast(`${cfg.singular} deleted`); renderRoute(false); }
+  else toast(errMsg(body),"error");
+}
+
+/* ---------------- sales / purchase orders ---------------- */
+const ORDER_CFG={
+  sales:{entity:"sales-orders",title:"Sales Orders",icon:"🧾",party:"Customer",partyKey:"customer_id",
+    partyList:"customers",partyName:"customer_name",docLabel:"Invoice"},
+  purchase:{entity:"purchase-orders",title:"Purchase Orders",icon:"🛒",party:"Vendor",partyKey:"vendor_id",
+    partyList:"vendors",partyName:"vendor_name",docLabel:"PO"},
+};
+async function pageOrders(kind,id){
+  if(id) return pageOrderDetail(kind,id);
+  const cfg=ORDER_CFG[kind];
+  const {status,body}=await apiGet(`/api/${cfg.entity}?${listQuery()}`);
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const rows=body.rows||[];
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px">
+      <h1>${cfg.icon} ${esc(cfg.title)}</h1>
+      <button class="btn" onclick="createOrder('${kind}')">+ New Order</button>
+    </div>
+    <div class="card">
+      ${toolbarHTML({statusOptions:["pending","completed","delivered","received","cancelled"],
+        placeholder:`Search by ${cfg.party.toLowerCase()} or ${cfg.docLabel.toLowerCase()} no…`})}
+      ${rows.length?tableHTML([
+        {label:cfg.docLabel,render:r=>`<a href="#/${cfg.entity}/${Number(r.id)}">${esc(r.invoice_no||("#"+r.id))}</a>`},
+        {key:cfg.partyName,label:cfg.party},
+        {label:"Date",render:r=>fmtDate(r.order_date)},
+        {label:"Status",render:r=>statusBadge(r.status)},
+        {label:"Total",align:"right",render:r=>inr(r.total)},
+        {label:"Payment",render:r=>statusBadge(r.payment_status||"unpaid")},
+        {label:"Paid",align:"right",render:r=>inr(r.amount_paid)},
+        {label:"Balance",align:"right",render:r=>Number(r.balance)>0
+          ?`<b class="err">${inr(r.balance)}</b>`:inr(r.balance)},
+        {label:"Actions",render:r=>`
+          <a class="btn ghost small" href="#/${cfg.entity}/${Number(r.id)}">View</a>
+          <button class="btn ghost small" onclick="recordPayment('${kind}',${Number(r.id)},${Number(r.amount_paid)||0},${Number(r.total)||0})">Payment</button>`},
+      ],rows):emptyHTML(`No ${cfg.title.toLowerCase()} found.`)}
+      ${pagerHTML(body.page||pageState.page, body.total??rows.length, body.page_size||10)}
+    </div>`;
+  $("#listSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+}
+async function pageOrderDetail(kind,id){
+  const cfg=ORDER_CFG[kind];
+  const {status,body}=await apiGet(`/api/${cfg.entity}/${id}`);
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p>
+    <p><a href="#/${cfg.entity}">← Back to ${esc(cfg.title)}</a></p></div>`; return; }
+  const r=body.record||{}, items=body.items||[];
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px">
+      <div><h1>${esc(r.invoice_no||(cfg.docLabel+" #"+r.id))}</h1>
+      <div class="muted">${esc(cfg.title.slice(0,-1))} · ${esc(r[cfg.partyName]||"")}</div></div>
+      <div class="row">
+        <button class="btn" onclick="recordPayment('${kind}',${Number(r.id)},${Number(r.amount_paid)||0},${Number(r.total)||0})">Record Payment</button>
+        <a class="btn ghost" href="#/${cfg.entity}">← Back</a>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="card"><h2>Details</h2><dl class="kv">
+        <dt>${esc(cfg.party)}</dt><dd>${esc(r[cfg.partyName]||"—")}</dd>
+        <dt>Order Date</dt><dd>${fmtDate(r.order_date)}</dd>
+        ${r.expected_date?`<dt>Expected Date</dt><dd>${fmtDate(r.expected_date)}</dd>`:""}
+        <dt>Status</dt><dd>${statusBadge(r.status)}</dd>
+        <dt>Payment Status</dt><dd>${statusBadge(r.payment_status||"unpaid")}</dd>
+      </dl></div>
+      <div class="card"><h2>Amounts</h2><dl class="kv">
+        <dt>Total</dt><dd><b>${inr(r.total)}</b></dd>
+        <dt>Amount Paid</dt><dd>${inr(r.amount_paid)}</dd>
+        <dt>Balance Due</dt><dd>${Number(r.balance)>0?`<b class="err">${inr(r.balance)}</b>`:inr(r.balance)}</dd>
+      </dl></div>
+    </div>
+    <div class="card"><h2>Items</h2>
+      ${items.length?tableHTML([
+        {label:"Product",render:i=>esc(i.product_name||i.name||("#"+i.product_id))},
+        {key:"sku",label:"SKU"},
+        {label:"Qty",align:"right",render:i=>num(i.quantity)},
+        {label:"Unit Price",align:"right",render:i=>inr(i.unit_price??i.unit_cost??i.price)},
+        {label:"Line Total",align:"right",render:i=>inr(i.line_total ??
+          (Number(i.quantity)||0)*(Number(i.unit_price??i.unit_cost??i.price)||0))},
+      ],items):emptyHTML("No line items on this order.")}
+    </div>`;
+}
+async function loadOptions(entity){
+  const {body}=await apiGet(`/api/${entity}?page=1&page_size=100`);
+  return body.rows||[];
+}
+let orderProducts=[];
+async function createOrder(kind){
+  const cfg=ORDER_CFG[kind];
+  openModal(`New ${cfg.title.slice(0,-1)}`, loadingHTML, true);
+  const [parties,products]=await Promise.all([loadOptions(cfg.partyList),loadOptions("products")]);
+  orderProducts=products;
+  if(!parties.length || !products.length){
+    openModal(`New ${cfg.title.slice(0,-1)}`,
+      `<p class="err">You need at least one ${esc(cfg.party.toLowerCase())} and one product first.</p>`);
+    return;
+  }
+  openModal(`New ${cfg.title.slice(0,-1)}`,`
+  <form id="orderForm">
+    <div class="formgrid">
+      <div class="field"><label>${esc(cfg.party)} *</label>
+        <select name="party" required>${parties.map(p=>
+          `<option value="${Number(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>Order Date *</label>
+        <input name="order_date" type="date" required value="${today()}"></div>
+      ${kind==="purchase"?`<div class="field"><label>Expected Date</label>
+        <input name="expected_date" type="date"></div>`:""}
+      <div class="field"><label>Payment Status</label>
+        <select name="payment_status"><option value="unpaid">Unpaid</option>
+        <option value="partial">Partial</option><option value="paid">Paid</option></select></div>
+      <div class="field"><label>Amount Paid (₹)</label>
+        <input name="amount_paid" type="number" step="0.01" min="0" value="0"></div>
+    </div>
+    <h3 style="margin-top:8px">Items</h3>
+    <div id="itemRows"></div>
+    <button type="button" class="btn ghost small" onclick="addItemRow('${kind}')">+ Add Item</button>
+    <div class="spread" style="margin-top:16px">
+      <div style="font-size:16px">Order Total: <b id="orderTotal">₹0</b></div>
+      <div class="row"><button type="button" class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn">Create Order</button></div>
+    </div>
+  </form>`, true);
+  addItemRow(kind);
+  $("#orderForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const items=$$("#itemRows .itemrow").map(row=>({
+      product_id:Number($(".item-product",row).value),
+      quantity:Number($(".item-qty",row).value),
+      ...(kind==="purchase"?{unit_cost:Number($(".item-cost",row)?.value||0)}:{}),
+    })).filter(i=>i.product_id&&i.quantity>0);
+    if(!items.length){ toast("Add at least one item","error"); return; }
+    const payload={
+      [cfg.partyKey]:Number(fd.get("party")),
+      order_date:fd.get("order_date"),
+      payment_status:fd.get("payment_status"),
+      amount_paid:Number(fd.get("amount_paid")||0),
+      items,
+    };
+    if(kind==="purchase" && fd.get("expected_date")) payload.expected_date=fd.get("expected_date");
+    const {status,body}=await apiSend("POST",`/api/${cfg.entity}`,payload);
+    if(status>=200&&status<300){
+      closeModal(); toast("Order created");
+      const newId=body.record?.id;
+      location.hash=newId?`#/${cfg.entity}/${newId}`:`#/${cfg.entity}`;
+      if(!newId) renderRoute(false);
+    }else toast(errMsg(body),"error");
+  });
+}
+function addItemRow(kind){
+  const row=document.createElement("div");
+  row.className="itemrow";
+  row.innerHTML=`
+    <div><label>Product</label><select class="item-product">
+      ${orderProducts.map(p=>`<option value="${Number(p.id)}"
+        data-price="${Number(kind==="purchase"?(p.cost_price??p.selling_price):p.selling_price)||0}">
+        ${esc(p.name)} (${esc(p.sku||"")})</option>`).join("")}</select></div>
+    <div><label>Qty</label><input class="item-qty" type="number" min="1" value="1"></div>
+    ${kind==="purchase"
+      ?`<div><label>Unit Cost ₹</label><input class="item-cost" type="number" step="0.01" min="0"></div>`
+      :`<div class="pricecell"><label>Unit Price</label><input class="item-price" disabled></div>`}
+    <div><label>Line Total</label><input class="item-line" disabled></div>
+    <button type="button" class="btn ghost small" title="Remove item">✕</button>`;
+  $("#itemRows").appendChild(row);
+  const sync=()=>{
+    const sel=$(".item-product",row);
+    const price=Number(sel.selectedOptions[0]?.dataset.price||0);
+    if(kind==="purchase"){
+      const cost=$(".item-cost",row);
+      if(!cost.value) cost.value=price;
+    }else{
+      $(".item-price",row).value=inr(price);
+    }
+    const unit=kind==="purchase"?Number($(".item-cost",row).value||0):price;
+    $(".item-line",row).value=inr(unit*(Number($(".item-qty",row).value)||0));
+    recalcOrderTotal(kind);
+  };
+  row.addEventListener("input",sync);
+  row.addEventListener("change",e=>{
+    if(e.target.classList.contains("item-product")&&kind==="purchase")
+      $(".item-cost",row).value="";
+    sync();
+  });
+  row.querySelector("button").onclick=()=>{row.remove();recalcOrderTotal(kind);};
+  sync();
+}
+function recalcOrderTotal(kind){
+  let total=0;
+  $$("#itemRows .itemrow").forEach(row=>{
+    const sel=$(".item-product",row);
+    const price=Number(sel.selectedOptions[0]?.dataset.price||0);
+    const unit=kind==="purchase"?Number($(".item-cost",row)?.value||0):price;
+    total+=unit*(Number($(".item-qty",row).value)||0);
+  });
+  const el=$("#orderTotal"); if(el) el.textContent=inr(total);
+}
+function recordPayment(kind,id,amountPaid,total){
+  const cfg=ORDER_CFG[kind];
+  const fields=[
+    {name:"amount_paid",label:`Amount Paid (₹) — total ${inr(total)}`,type:"number",step:"0.01",required:true,value:amountPaid},
+    {name:"payment_status",label:"Payment Status",type:"select",value:
+      amountPaid>=total&&total>0?"paid":amountPaid>0?"partial":"unpaid",
+      options:[{value:"unpaid",label:"Unpaid"},{value:"partial",label:"Partial"},{value:"paid",label:"Paid"}]},
+  ];
+  openModal("Record Payment", formHTML("payForm",fields,"Save Payment"));
+  $("#payForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const payload=readForm(e.target,fields);
+    const {status,body}=await apiSend("PUT",`/api/${cfg.entity}/${id}/payment`,payload);
+    if(status>=200&&status<300){ closeModal(); toast("Payment recorded"); renderRoute(false); }
+    else toast(errMsg(body),"error");
+  });
+}
+
+/* ---------------- inventory ---------------- */
+async function pageInventory(){
+  const tab=pageState.tab||"stock";
+  const tabs=`<div class="tabs">
+    <button class="${tab==="stock"?"active":""}" onclick="pageState.tab='stock';pageState.page=1;renderRoute(false)">Stock Levels</button>
+    <button class="${tab==="movements"?"active":""}" onclick="pageState.tab='movements';pageState.page=1;renderRoute(false)">Stock Movements</button>
+  </div>`;
+  if(tab==="movements"){
+    const {status,body}=await apiGet(`/api/stock-movements?${listQuery()}`);
+    if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+    const rows=body.rows||[];
+    $("#content").innerHTML=`<h1 style="margin-bottom:14px">🏬 Inventory</h1>${tabs}
+      <div class="card">${toolbarHTML({placeholder:"Search movements…"})}
+      ${rows.length?tableHTML([
+        {label:"When",render:r=>fmtDateTime(r.created_at)},
+        {key:"product_name",label:"Product"},
+        {label:"Change",align:"right",render:r=>Number(r.change_qty)>=0
+          ?`<span class="badge good">+${num(r.change_qty)}</span>`
+          :`<span class="badge bad">${num(r.change_qty)}</span>`},
+        {key:"reason",label:"Reason"},{key:"reference",label:"Reference"}],rows)
+        :emptyHTML("No stock movements yet.")}
+      ${pagerHTML(body.page||pageState.page, body.total??rows.length, body.page_size||10)}</div>`;
+    $("#listSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+    return;
+  }
+  const {status,body}=await apiGet(`/api/inventory?${listQuery()}`);
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const rows=body.rows||[];
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px"><h1>🏬 Inventory</h1>
+      <button class="btn" onclick="adjustStock()">⇅ Adjust Stock</button></div>
+    ${tabs}
+    <div class="card">
+      ${toolbarHTML({category:true,placeholder:"Search product or SKU…"})}
+      ${rows.length?tableHTML([
+        {key:"sku",label:"SKU"},{key:"product_name",label:"Product"},{key:"category",label:"Category"},
+        {key:"warehouse",label:"Warehouse"},
+        {label:"Quantity",align:"right",render:r=>Number(r.quantity)<=Number(r.reorder_level||0)
+          ?`<span class="badge warn">${num(r.quantity)} low</span>`:num(r.quantity)},
+        {key:"reorder_level",label:"Reorder At",align:"right"},
+        {label:"Selling Price",align:"right",render:r=>inr(r.selling_price)},
+        {label:"Actions",render:r=>
+          `<button class="btn ghost small" onclick="adjustStock(${Number(r.product_id)})">Adjust</button>`},
+      ],rows,r=>Number(r.quantity)<=Number(r.reorder_level||0)?"low":"")
+      :emptyHTML("No inventory records found.")}
+      ${pagerHTML(body.page||pageState.page, body.total??rows.length, body.page_size||10)}
+    </div>`;
+  $("#listSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+}
+async function adjustStock(preselectId){
+  openModal("Adjust Stock", loadingHTML);
+  const products=await loadOptions("products");
+  const fields=[
+    {name:"product_id",label:"Product",type:"select",required:true,value:preselectId||products[0]?.id,
+      options:products.map(p=>({value:p.id,label:`${p.name} (${p.sku||""})`}))},
+    {name:"change_qty",label:"Change Quantity (+ add / − remove)",type:"number",required:true,value:10},
+    {name:"reason",label:"Reason",required:true,placeholder:"e.g. Stock count correction, Damage, Opening stock"},
+  ];
+  openModal("Adjust Stock", formHTML("adjustForm",fields,"Apply Adjustment"));
+  $("#adjustForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const payload=readForm(e.target,fields);
+    payload.product_id=Number(payload.product_id);
+    const {status,body}=await apiSend("POST","/api/inventory/adjust",payload);
+    if(status>=200&&status<300){ closeModal(); toast("Stock adjusted"); refreshBell(); renderRoute(false); }
+    else toast(errMsg(body),"error");
+  });
+}
+
+/* ---------------- reports ---------------- */
+const REPORT_TOOLS=[
+  {tool:"sales_summary",label:"Sales Summary",group:"Sales",roles:["admin","sales","viewer"]},
+  {tool:"top_customers",label:"Top Customers",group:"Sales",roles:["admin","sales"]},
+  {tool:"recent_sales",label:"Recent Sales",group:"Sales",roles:["admin","sales"]},
+  {tool:"sales_by_month",label:"Sales by Month",group:"Sales",roles:["admin","sales","viewer"]},
+  {tool:"sales_by_category",label:"Sales by Category",group:"Sales",roles:["admin","sales"]},
+  {tool:"outstanding_receivables",label:"Outstanding Receivables",group:"Sales",roles:["admin","sales"]},
+  {tool:"purchase_summary",label:"Purchase Summary",group:"Purchasing",roles:["admin","purchase","viewer"]},
+  {tool:"vendor_spend",label:"Vendor Spend",group:"Purchasing",roles:["admin","purchase"]},
+  {tool:"recent_purchases",label:"Recent Purchases",group:"Purchasing",roles:["admin","purchase"]},
+  {tool:"purchase_by_month",label:"Purchases by Month",group:"Purchasing",roles:["admin","purchase","viewer"]},
+  {tool:"outstanding_payables",label:"Outstanding Payables",group:"Purchasing",roles:["admin","purchase"]},
+  {tool:"low_stock_items",label:"Low Stock Items",group:"Inventory",roles:["admin","sales","purchase"]},
+  {tool:"inventory_summary",label:"Inventory Summary",group:"Inventory",roles:["admin","sales","purchase","viewer"]},
+  {tool:"inventory_by_category",label:"Inventory by Category",group:"Inventory",roles:["admin","sales","purchase","viewer"]},
+  {tool:"reorder_suggestions",label:"Reorder Suggestions",group:"Inventory",roles:["admin","purchase","sales"]},
+  {tool:"product_margins",label:"Product Margins (Admin)",group:"Admin",roles:["admin"]},
+];
+let currentReport=null;
+function pageReports(){
+  const allowed=REPORT_TOOLS.filter(t=>t.roles.includes(currentUser.role));
+  const groups=[...new Set(allowed.map(t=>t.group))];
+  $("#content").innerHTML=`
+    <h1 style="margin-bottom:6px">📈 Reports</h1>
+    <p class="muted" style="margin-top:0">Reports available to your <b>${esc(currentUser.role)}</b> role.
+    The backend re-checks permission on every run and export.</p>
+    <div class="card">
+      <div class="toolbar">
+        <div class="grow"><label>Report</label><select id="reportTool">
+          ${groups.map(g=>`<optgroup label="${esc(g)}">${allowed.filter(t=>t.group===g).map(t=>
+            `<option value="${esc(t.tool)}">${esc(t.label)}</option>`).join("")}</optgroup>`).join("")}
+        </select></div>
+        <div><label>Limit</label><select id="reportLimit">
+          <option>5</option><option selected>10</option><option>25</option></select></div>
+        <button class="btn" onclick="runReport()">Run Report</button>
+        <button class="btn ghost" id="exportBtn" onclick="exportReport()" disabled>⬇ Export CSV</button>
+      </div>
+      <div id="reportResult"><div class="empty"><div class="big">📈</div>Choose a report and click Run.</div></div>
+    </div>`;
+}
+async function runReport(){
+  const tool=$("#reportTool").value, limit=$("#reportLimit").value;
+  $("#reportResult").innerHTML=loadingHTML;
+  const {status,body}=await apiGet(`/api/reports/${encodeURIComponent(tool)}?limit=${encodeURIComponent(limit)}`);
+  if(status!==200){
+    $("#reportResult").innerHTML=`<p class="err">${esc(errMsg(body))}</p>`;
+    $("#exportBtn").disabled=true; currentReport=null; return;
+  }
+  currentReport=tool;
+  $("#exportBtn").disabled=false;
+  $("#reportResult").innerHTML=
+    `<p class="muted small">Tool: <b>${esc(body.tool||tool)}</b> · ${num(body.rows?.length||0)} row(s)</p>`
+    + genericTable(body.rows||[]);
+}
+async function exportReport(){
+  const tool=currentReport||$("#reportTool").value;
+  // Authenticated fetch -> blob download (a plain link could not send the JWT).
+  let res;
+  try{
+    res=await fetch(`/api/reports/${encodeURIComponent(tool)}/export`,
+      {headers:{Authorization:"Bearer "+token}});
+  }catch(e){ toast("Export failed — network error","error"); return; }
+  if(!res.ok){ toast("Export failed ("+res.status+")","error"); return; }
+  const blob=await res.blob();
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=tool+".csv"; document.body.appendChild(a); a.click();
+  a.remove(); URL.revokeObjectURL(url);
+  toast("CSV downloaded");
+}
+
+/* ---------------- admin: users + audit ---------------- */
+async function pageUsers(){
+  const {status,body}=await apiGet(`/api/users?${listQuery()}`);
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const rows=body.rows||[];
+  $("#content").innerHTML=`
+    <div class="spread" style="margin-bottom:14px"><h1>🔐 Users</h1>
+      <button class="btn" onclick="editUser(null)">+ New User</button></div>
+    <div class="card">${toolbarHTML({placeholder:"Search users…"})}
+    ${rows.length?tableHTML([
+      {key:"id",label:"ID"},{key:"display_name",label:"Name"},{key:"email",label:"Email"},
+      {label:"Role",render:r=>`<span class="badge role">${esc(r.role)}</span>`},
+      {label:"Status",render:r=>statusBadge(r.is_active===false||r.is_active===0?"inactive":"active")},
+      {label:"Created",render:r=>fmtDate(r.created_at)},
+      {label:"Actions",render:r=>`
+        <button class="btn ghost small" onclick="editUser(${Number(r.id)})">Edit</button>
+        <button class="btn ghost small" onclick="resetUserPassword(${Number(r.id)})">Reset Password</button>
+        ${r.is_active===false||r.is_active===0?"":`<button class="btn ghost small" onclick="deactivateUser(${Number(r.id)},this.dataset.name)" data-name="${esc(r.display_name||r.email)}">Deactivate</button>`}`},
+    ],rows):emptyHTML("No users found.")}
+    ${pagerHTML(body.page||pageState.page, body.total??rows.length, body.page_size||10)}</div>`;
+  $("#listSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+}
+async function editUser(id){
+  let record=null;
+  if(id){
+    const {status,body}=await apiGet(`/api/users/${id}`);
+    if(status!==200){ toast(errMsg(body),"error"); return; }
+    record=body.record||body;
+  }
+  const roleOptions=["admin","sales","purchase","viewer"].map(r=>({value:r,label:r}));
+  const fields=id?[
+      {name:"display_name",label:"Display Name",required:true,value:record.display_name},
+      {name:"role",label:"Role",type:"select",options:roleOptions,value:record.role},
+      {name:"is_active",label:"Active",type:"checkbox",value:!(record.is_active===false||record.is_active===0)},
+    ]:[
+      {name:"display_name",label:"Display Name",required:true},
+      {name:"email",label:"Email",type:"email",required:true},
+      {name:"role",label:"Role",type:"select",options:roleOptions,value:"viewer"},
+      {name:"password",label:"Temporary Password",type:"password",required:true},
+    ];
+  openModal(id?"Edit User":"New User", formHTML("userForm",fields,id?"Save Changes":"Create User"));
+  $("#userForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const payload=readForm(e.target,fields);
+    const {status,body}=id
+      ? await apiSend("PUT",`/api/users/${id}`,payload)
+      : await apiSend("POST","/api/users",payload);
+    if(status>=200&&status<300){ closeModal(); toast(id?"User updated":"User created"); renderRoute(false); }
+    else toast(errMsg(body),"error");
+  });
+}
+function resetUserPassword(id){
+  const fields=[{name:"new_password",label:"New Password",type:"password",required:true}];
+  openModal("Reset Password", formHTML("resetForm",fields,"Reset Password"));
+  $("#resetForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const {status,body}=await apiSend("POST",`/api/users/${id}/reset-password`,readForm(e.target,fields));
+    if(status>=200&&status<300){ closeModal(); toast("Password reset"); }
+    else toast(errMsg(body),"error");
+  });
+}
+async function deactivateUser(id,name){
+  if(!await confirmDialog("Deactivate User",`Deactivate “${name}”? They will no longer be able to login.`,"Deactivate")) return;
+  const {status,body}=await apiSend("DELETE",`/api/users/${id}`);
+  if(status>=200&&status<300){ toast("User deactivated"); renderRoute(false); }
+  else toast(errMsg(body),"error");
+}
+async function pageAudit(){
+  const {status,body}=await apiGet("/api/audit");
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const rows=body.rows||[];
+  $("#content").innerHTML=`<h1 style="margin-bottom:6px">🕵️ Audit Log</h1>
+    <p class="muted" style="margin-top:0">Logins, reports, Copilot questions and denials — your tenant only.</p>
+    <div class="card">${rows.length?tableHTML([
+      {label:"Time",render:r=>fmtDateTime(r.ts)},{key:"user_email",label:"User"},
+      {label:"Role",render:r=>`<span class="badge role">${esc(r.role||"—")}</span>`},
+      {key:"action",label:"Action"},{key:"detail",label:"Detail"},
+      {label:"Allowed",render:r=>r.allowed?'<span class="badge good">yes</span>':'<span class="badge bad">denied</span>'},
+    ],rows):emptyHTML("No audit entries yet.")}</div>`;
+}
+
+/* ---------------- settings / profile / help ---------------- */
+async function pageSettings(){
+  const {status,body}=await apiGet("/api/settings");
+  if(status!==200){ $("#content").innerHTML=`<div class="card"><p class="err">${esc(errMsg(body))}</p></div>`; return; }
+  const s=body.settings||{};
+  const isAdmin=currentUser.role==="admin";
+  const fields=[
+    {name:"company_name",label:"Company Name",value:s.company_name},
+    {name:"currency",label:"Currency",value:s.currency||"INR"},
+    {name:"low_stock_alerts",label:"Low Stock Alerts",type:"checkbox",value:!!s.low_stock_alerts},
+    {name:"ai_enabled",label:"AI Copilot Enabled",type:"checkbox",value:s.ai_enabled!==false},
+  ];
+  $("#content").innerHTML=`<h1 style="margin-bottom:14px">⚙️ Settings</h1>
+    <div class="card" style="max-width:640px">
+      ${isAdmin?"":`<p class="muted">Read-only for your role — only Admin can change settings (backend-enforced).</p>`}
+      <form id="settingsForm"><div class="formgrid">
+      ${fields.map(f=>`<div class="field"><label>${esc(f.label)}</label>${
+        f.type==="checkbox"
+          ?`<input type="checkbox" name="${esc(f.name)}" ${f.value?"checked":""} ${isAdmin?"":"disabled"} style="width:auto">`
+          :`<input name="${esc(f.name)}" value="${esc(f.value??"")}" ${isAdmin?"":"readonly"}>`}
+      </div>`).join("")}
+      </div>
+      ${isAdmin?`<button class="btn">Save Settings</button>`:""}
+      </form>
+    </div>`;
+  if(isAdmin) $("#settingsForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const settings=readForm(e.target,fields);
+    const {status,body}=await apiSend("PUT","/api/settings",{settings});
+    if(status>=200&&status<300) toast("Settings saved");
+    else toast(errMsg(body),"error");
+  });
+}
+function pageProfile(){
+  const fields=[
+    {name:"current_password",label:"Current Password",type:"password",required:true},
+    {name:"new_password",label:"New Password",type:"password",required:true},
+    {name:"confirm_password",label:"Confirm New Password",type:"password",required:true},
+  ];
+  $("#content").innerHTML=`<h1 style="margin-bottom:14px">👤 Profile</h1>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <div class="card"><h2>Your Account</h2><dl class="kv">
+        <dt>Name</dt><dd>${esc(currentUser.name||"—")}</dd>
+        <dt>Email</dt><dd>${esc(currentUser.email)}</dd>
+        <dt>Company (Tenant)</dt><dd>${esc(currentUser.tenant_name||currentUser.tenant_id)}</dd>
+        <dt>Role</dt><dd><span class="badge role">${esc(currentUser.role)}</span></dd>
+      </dl></div>
+      <div class="card"><h2>Change Password</h2>${formHTML("pwForm",fields,"Change Password")}</div>
+    </div>`;
+  $("#pwForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const payload=readForm(e.target,fields);
+    if(payload.new_password!==payload.confirm_password){ toast("New passwords do not match","error"); return; }
+    const {status,body}=await apiSend("POST","/api/change-password",
+      {current_password:payload.current_password,new_password:payload.new_password});
+    if(status>=200&&status<300){ toast("Password changed"); e.target.reset(); }
+    else toast(errMsg(body),"error");
+  });
+}
+function pageHelp(){
+  $("#content").innerHTML=`<h1 style="margin-bottom:14px">❓ Help</h1>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <div class="card"><h2>Demo Users</h2>
+      <p class="muted">Password for all: <b>Demo@123</b></p>
+      ${tableHTML([{key:"email",label:"Email"},{key:"tenant",label:"Tenant"},{key:"role",label:"Role"}],
+        DEMO_USERS.map(e=>({email:e,tenant:e.includes("nova")?"Nova Retail":e.includes("zenith")?"Zenith Wholesale":"Acme Traders",
+          role:e.split("@")[0]})))}
+    </div>
+    <div class="card"><h2>Role Permissions</h2>
+      ${tableHTML([
+        {key:"cap",label:"Capability"},{key:"admin",label:"Admin"},{key:"sales",label:"Sales"},
+        {key:"purchase",label:"Purchase"},{key:"viewer",label:"Viewer"}],
+        [{cap:"Sales & customers",admin:"✅",sales:"✅",purchase:"❌",viewer:"Totals"},
+         {cap:"Purchases & vendors",admin:"✅",sales:"❌",purchase:"✅",viewer:"Totals"},
+         {cap:"Products & inventory",admin:"✅",sales:"✅",purchase:"✅",viewer:"Summary"},
+         {cap:"Cost prices & margins",admin:"✅",sales:"❌",purchase:"Partial",viewer:"❌"},
+         {cap:"Users, audit, settings edit",admin:"✅",sales:"❌",purchase:"❌",viewer:"❌"}])}
+      <p class="muted small">Navigation hides what your role cannot use, but that is only UX —
+      <b>the backend enforces every permission</b> on each API call and AI question.</p>
+    </div>
+    <div class="card"><h2>Try Asking the Copilot</h2>
+      <div class="chips">${["What are total sales?","Show top 5 customers","Which items are low in stock?",
+        "Which vendor did we spend the most with?","Outstanding receivables?","Reorder suggestions?"]
+        .map(q=>`<button onclick="location.hash='#/copilot';setTimeout(()=>askCopilot(this.textContent),350)">${esc(q)}</button>`).join("")}
+      </div>
+      <h3 style="margin-top:18px">How Security Works</h3>
+      <ul class="muted" style="line-height:1.7;padding-left:18px;margin:0">
+        <li>Login issues a signed token carrying your <b>tenant + role</b>; tenant comes only from that token.</li>
+        <li>Each tenant has its <b>own database</b> — requests can only open your company's data.</li>
+        <li>The AI picks an <b>allowlisted report tool</b>; it never writes SQL or sees other tenants' data.</li>
+        <li>Backend re-checks role on every tool; prompt-injection attempts are refused and audit-logged.</li>
+      </ul>
+    </div>
+  </div>`;
+}
+
+
+/* ---------------- interactive effects (ripple + tilt) ---------------- */
+document.addEventListener("click",e=>{
+  const btn=e.target.closest(".btn"); if(!btn) return;
+  const r=btn.getBoundingClientRect(), rip=document.createElement("span");
+  rip.className="ripple"; rip.style.left=(e.clientX-r.left)+"px"; rip.style.top=(e.clientY-r.top)+"px";
+  btn.appendChild(rip); setTimeout(()=>rip.remove(),600);
+});
+document.addEventListener("mousemove",e=>{
+  const card=e.target.closest(".kpi"); if(!card) return;
+  const r=card.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+  card.style.transform=`perspective(700px) rotateX(${-y*6}deg) rotateY(${x*6}deg) translateY(-3px)`;
+});
+document.addEventListener("mouseout",e=>{
+  const card=e.target.closest(".kpi");
+  if(card && !card.contains(e.relatedTarget)) card.style.transform="";
+});
+
+/* ---------------- boot ---------------- */
+(async function boot(){
+  if(token && currentUser){
+    const {status,body}=await apiGet("/api/me");
+    if(status===200){
+      currentUser={...currentUser,...body};
+      sessionStorage.setItem("erp_user",JSON.stringify(currentUser));
+      renderShell(); renderRoute(true); return;
+    }
+    token=""; currentUser=null;
+    sessionStorage.removeItem("erp_token"); sessionStorage.removeItem("erp_user");
+  }
+  renderLogin();
+})();
+</script>
+</body>
+</html>

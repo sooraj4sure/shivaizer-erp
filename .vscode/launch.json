@@ -1,0 +1,20 @@
+{
+  "configurations": [
+    {
+      "args": [
+        "backend.app:app",
+        "--port",
+        "8000",
+        "--reload"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true,
+      "module": "uvicorn",
+      "name": "Shivaizer ERP Copilot",
+      "request": "launch",
+      "type": "debugpy"
+    }
+  ],
+  "version": "0.2.0"
+}

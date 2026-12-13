@@ -1,0 +1,22 @@
+# Optional MySQL 8 with schema.sql + seed_data.sql auto-applied.
+# The prototype itself runs without Docker (per-tenant SQLite files);
+# this proves the MySQL schema/seed and mirrors production topology:
+# one database per client + a central identity database.
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: demo-root-password-change-me
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./seed_data.sql:/docker-entrypoint-initdb.d/02_seed_data.sql:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  mysql-data:
